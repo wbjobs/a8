@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useWhiteboardStore } from '@/store/useWhiteboardStore';
 import { renderAllElements, drawCursor, screenToWorld } from '@/utils/canvasRenderer';
+import { offlineSyncManager } from '@/utils/offlineSync';
 import type { DrawElement } from '@/../shared/types';
 
 interface WhiteboardCanvasProps {
@@ -167,6 +168,7 @@ export const WhiteboardCanvas: React.FC<WhiteboardCanvasProps> = ({
 
     if (isDrawing && currentStroke) {
       onDrawComplete?.(currentStroke);
+      offlineSyncManager.addOperation('add', currentStroke);
     }
     finishDrawing();
   }, [isDrawing, currentStroke, finishDrawing, onDrawComplete]);

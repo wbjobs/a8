@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { WhiteboardCanvas } from '@/components/WhiteboardCanvas';
 import { Toolbar } from '@/components/Toolbar';
 import { UserList } from '@/components/UserList';
+import { AdvancedPanel } from '@/components/AdvancedPanel';
 import { useGestureRecognition } from '@/hooks/useGestureRecognition';
 import { useYjsCollaboration } from '@/hooks/useYjsCollaboration';
 import { useWhiteboardStore } from '@/store/useWhiteboardStore';
@@ -292,6 +293,8 @@ export const WhiteboardPage: React.FC = () => {
       <Toolbar onExport={handleExport} />
 
       {roomId && <UserList roomId={roomId} onLeave={handleLeaveRoom} />}
+
+      <AdvancedPanel />
 
       <button
         onClick={toggleCamera}

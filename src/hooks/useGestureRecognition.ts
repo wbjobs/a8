@@ -2,8 +2,9 @@ import { useEffect, useRef, useCallback } from 'react';
 import { Hands, Results } from '@mediapipe/hands';
 import { Camera } from '@mediapipe/camera_utils';
 import { detectGesture, getPinchDistance, getGesturePosition } from '@/utils/gestureDetection';
+import { matchGestureSequence } from '@/utils/gestureSequenceMatcher';
 import { useWhiteboardStore } from '@/store/useWhiteboardStore';
-import type { GestureResult } from '@/../shared/types';
+import type { GestureResult, CustomGestureBinding } from '@/../shared/types';
 
 interface UseGestureRecognitionOptions {
   videoRef: React.RefObject<HTMLVideoElement>;
@@ -36,8 +37,38 @@ export function useGestureRecognition({
   const gestureHistoryRef = useRef<string[]>([]);
   const confirmedGestureRef = useRef<string>('none');
 
-  const { setCurrentGesture, viewport, setViewport, setTool, setSyncPaused, isSyncPaused } =
-    useWhiteboardStore();
+  const {
+    setCurrentGesture,
+    viewport,
+    setViewport,
+    setTool,
+    setSyncPaused,
+    isSyncPaused,
+    addToGestureHistory,
+    gestureBindings,
+    clearCanvas,
+    undo,
+    redo,
+  } = useWhiteboardStore();
+
+  const executeGestureAction = useCallback(
+    (binding: CustomGestureBinding) => {
+      switch (binding.action) {
+        case 'clear':
+          clearCanvas();
+          break;
+        case 'undo':
+          undo();
+          break;
+        case 'redo':
+          redo();
+          break;
+        default:
+          break;
+      }
+    },
+    [clearCanvas, undo, redo]
+  );
 
   const validateGesture = useCallback((gestureType: string, confidence: number): boolean => {
     if (confidence < MIN_CONFIDENCE_THRESHOLD) {
@@ -84,6 +115,18 @@ export function useGestureRecognition({
           lastGestureTimeRef.current = now;
           setCurrentGesture(gesture);
           onGestureChange?.(gesture);
+          addToGestureHistory(gesture.type);
+
+          const { gestureHistory, gestureRecording } = useWhiteboardStore.getState();
+          if (!gestureRecording.isRecording) {
+            const matchedBinding = matchGestureSequence(
+              gestureHistory,
+              gestureBindings
+            );
+            if (matchedBinding) {
+              executeGestureAction(matchedBinding);
+            }
+          }
 
           if (gesture.type === 'five-fingers') {
             setSyncPaused(!isSyncPaused);
@@ -159,6 +202,9 @@ export function useGestureRecognition({
       onErase,
       onPauseToggle,
       validateGesture,
+      executeGestureAction,
+      addToGestureHistory,
+      gestureBindings,
     ]
   );
 

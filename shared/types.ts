@@ -121,3 +121,54 @@ export interface ExportResponse {
   url: string;
   format: 'png' | 'pdf';
 }
+
+export interface CustomGestureBinding {
+  id: string;
+  name: string;
+  gestureSequence: GestureType[];
+  action: 'clear' | 'undo' | 'redo' | 'save' | 'export';
+  createdAt: number;
+  userId: string;
+}
+
+export interface GestureRecordingSession {
+  isRecording: boolean;
+  recordedGestures: GestureType[];
+  startTime: number | null;
+}
+
+export interface FeatureVector {
+  id: string;
+  elementId: string;
+  vector: number[];
+  boundingBox: {
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  };
+  centroid: { x: number; y: number };
+  aspectRatio: number;
+  pointCount: number;
+  pathLength: number;
+}
+
+export interface SearchResult {
+  element: DrawElement;
+  similarity: number;
+  featureVector: FeatureVector;
+}
+
+export interface OfflineOperation {
+  id: string;
+  type: 'add' | 'remove' | 'update';
+  element: DrawElement;
+  timestamp: number;
+  synced: boolean;
+}
+
+export interface OfflineState {
+  isOnline: boolean;
+  pendingOperations: OfflineOperation[];
+  lastSyncTime: number | null;
+}

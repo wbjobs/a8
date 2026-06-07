@@ -5,6 +5,11 @@ import type {
   Viewport,
   GestureResult,
   DrawElementType,
+  CustomGestureBinding,
+  GestureRecordingSession,
+  SearchResult,
+  OfflineState,
+  GestureType,
 } from '@/../shared/types';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -29,6 +34,16 @@ interface WhiteboardState {
   undoStack: DrawElement[][];
   redoStack: DrawElement[][];
 
+  gestureBindings: CustomGestureBinding[];
+  gestureRecording: GestureRecordingSession;
+  gestureHistory: { type: GestureType; timestamp: number }[];
+
+  searchResults: SearchResult[];
+  searchQuery: DrawElement | null;
+  isSearching: boolean;
+
+  offlineState: OfflineState;
+
   setRoomId: (roomId: string) => void;
   setCurrentUser: (user: User) => void;
   addUser: (user: User) => void;
@@ -42,7 +57,7 @@ interface WhiteboardState {
 
   startDrawing: (x: number, y: number) => void;
   continueDrawing: (x: number, y: number) => void;
-  finishDrawing: () => void;
+  finishDrawing: () => DrawElement | null;
 
   setViewport: (viewport: Partial<Viewport>) => void;
   setTool: (tool: Partial<ToolState>) => void;
@@ -52,6 +67,20 @@ interface WhiteboardState {
   undo: () => void;
   redo: () => void;
   clearCanvas: () => void;
+
+  addGestureBinding: (binding: Omit<CustomGestureBinding, 'id' | 'createdAt'>) => void;
+  removeGestureBinding: (bindingId: string) => void;
+  startGestureRecording: () => void;
+  stopGestureRecording: () => GestureType[];
+  cancelGestureRecording: () => void;
+  addToGestureHistory: (gesture: GestureType) => void;
+
+  setSearchResults: (results: SearchResult[]) => void;
+  setSearchQuery: (element: DrawElement | null) => void;
+  setIsSearching: (searching: boolean) => void;
+  clearSearch: () => void;
+
+  setOfflineState: (state: Partial<OfflineState>) => void;
 
   generateId: () => string;
 }
@@ -65,6 +94,8 @@ const DEFAULT_COLORS = [
   '#EC4899',
   '#FFFFFF',
 ];
+
+const DEFAULT_GESTURE_BINDINGS: CustomGestureBinding[] = [];
 
 export const useWhiteboardStore = create<WhiteboardState>((set, get) => ({
   roomId: null,
@@ -83,6 +114,24 @@ export const useWhiteboardStore = create<WhiteboardState>((set, get) => ({
   currentStroke: null,
   undoStack: [],
   redoStack: [],
+
+  gestureBindings: DEFAULT_GESTURE_BINDINGS,
+  gestureRecording: {
+    isRecording: false,
+    recordedGestures: [],
+    startTime: null,
+  },
+  gestureHistory: [],
+
+  searchResults: [],
+  searchQuery: null,
+  isSearching: false,
+
+  offlineState: {
+    isOnline: navigator.onLine,
+    pendingOperations: [],
+    lastSyncTime: null,
+  },
 
   setRoomId: (roomId) => set({ roomId }),
 
@@ -171,7 +220,7 @@ export const useWhiteboardStore = create<WhiteboardState>((set, get) => ({
 
   finishDrawing: () => {
     const { currentStroke } = get();
-    if (!currentStroke) return;
+    if (!currentStroke) return null;
 
     set((state) => {
       const newElements = [...state.elements, currentStroke];
@@ -183,6 +232,8 @@ export const useWhiteboardStore = create<WhiteboardState>((set, get) => ({
         redoStack: [],
       };
     });
+
+    return currentStroke;
   },
 
   setViewport: (viewport) =>
@@ -232,6 +283,97 @@ export const useWhiteboardStore = create<WhiteboardState>((set, get) => ({
       elements: [],
       undoStack: [...state.undoStack, state.elements],
       redoStack: [],
+    })),
+
+  addGestureBinding: (binding) => {
+    const userId = get().currentUser?.id || 'unknown';
+    const newBinding: CustomGestureBinding = {
+      ...binding,
+      id: uuidv4(),
+      createdAt: Date.now(),
+      userId,
+    };
+    set((state) => ({
+      gestureBindings: [...state.gestureBindings, newBinding],
+    }));
+  },
+
+  removeGestureBinding: (bindingId) =>
+    set((state) => ({
+      gestureBindings: state.gestureBindings.filter((b) => b.id !== bindingId),
+    })),
+
+  startGestureRecording: () =>
+    set({
+      gestureRecording: {
+        isRecording: true,
+        recordedGestures: [],
+        startTime: Date.now(),
+      },
+    }),
+
+  stopGestureRecording: () => {
+    const recorded = get().gestureRecording.recordedGestures;
+    set({
+      gestureRecording: {
+        isRecording: false,
+        recordedGestures: [],
+        startTime: null,
+      },
+    });
+    return recorded;
+  },
+
+  cancelGestureRecording: () =>
+    set({
+      gestureRecording: {
+        isRecording: false,
+        recordedGestures: [],
+        startTime: null,
+      },
+    }),
+
+  addToGestureHistory: (gesture) => {
+    const now = Date.now();
+    set((state) => {
+      const newHistory = [
+        ...state.gestureHistory,
+        { type: gesture, timestamp: now },
+      ].slice(-20);
+
+      if (state.gestureRecording.isRecording && gesture !== 'none') {
+        return {
+          gestureHistory: newHistory,
+          gestureRecording: {
+            ...state.gestureRecording,
+            recordedGestures: [
+              ...state.gestureRecording.recordedGestures,
+              gesture,
+            ],
+          },
+        };
+      }
+
+      return { gestureHistory: newHistory };
+    });
+  },
+
+  setSearchResults: (results) => set({ searchResults: results }),
+
+  setSearchQuery: (element) => set({ searchQuery: element }),
+
+  setIsSearching: (searching) => set({ isSearching: searching }),
+
+  clearSearch: () =>
+    set({
+      searchResults: [],
+      searchQuery: null,
+      isSearching: false,
+    }),
+
+  setOfflineState: (state) =>
+    set((prev) => ({
+      offlineState: { ...prev.offlineState, ...state },
     })),
 
   generateId: () => uuidv4(),
