@@ -82,6 +82,22 @@ export function useYjsCollaboration({
     const provider = new WebrtcProvider(roomId, ydoc, {
       signaling: [signalingUrl],
       password: undefined,
+      peerOpts: {
+        initiatorConfig: {
+          ordered: true,
+          reliable: true,
+        },
+        responderConfig: {
+          ordered: true,
+          reliable: true,
+        },
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+          ],
+        },
+      },
     });
 
     const currentUser: User = {

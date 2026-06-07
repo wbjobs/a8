@@ -14,6 +14,9 @@ interface UseGestureRecognitionOptions {
   onPauseToggle?: () => void;
 }
 
+const MIN_CONFIDENCE_THRESHOLD = 0.85;
+const REQUIRED_CONSECUTIVE_FRAMES = 3;
+
 export function useGestureRecognition({
   videoRef,
   canvasRef,
@@ -30,14 +33,37 @@ export function useGestureRecognition({
   const lastZoomTimeRef = useRef<number>(0);
   const isErasingRef = useRef<boolean>(false);
 
+  const gestureHistoryRef = useRef<string[]>([]);
+  const confirmedGestureRef = useRef<string>('none');
+
   const { setCurrentGesture, viewport, setViewport, setTool, setSyncPaused, isSyncPaused } =
     useWhiteboardStore();
+
+  const validateGesture = useCallback((gestureType: string, confidence: number): boolean => {
+    if (confidence < MIN_CONFIDENCE_THRESHOLD) {
+      return false;
+    }
+
+    gestureHistoryRef.current.push(gestureType);
+    if (gestureHistoryRef.current.length > REQUIRED_CONSECUTIVE_FRAMES) {
+      gestureHistoryRef.current.shift();
+    }
+
+    if (gestureHistoryRef.current.length < REQUIRED_CONSECUTIVE_FRAMES) {
+      return false;
+    }
+
+    const allSame = gestureHistoryRef.current.every((g) => g === gestureType);
+    return allSame;
+  }, []);
 
   const handleResults = useCallback(
     (results: Results) => {
       if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
         setCurrentGesture(null);
         lastGestureRef.current = 'none';
+        confirmedGestureRef.current = 'none';
+        gestureHistoryRef.current = [];
         initialPinchDistanceRef.current = null;
         isErasingRef.current = false;
         return;
@@ -49,28 +75,32 @@ export function useGestureRecognition({
       const now = Date.now();
       const gestureStableTime = 300;
 
-      if (
-        gesture.type !== lastGestureRef.current &&
-        now - lastGestureTimeRef.current > gestureStableTime
-      ) {
-        lastGestureRef.current = gesture.type;
-        lastGestureTimeRef.current = now;
-        setCurrentGesture(gesture);
-        onGestureChange?.(gesture);
+      const isValid = validateGesture(gesture.type, gesture.confidence);
 
-        if (gesture.type === 'five-fingers') {
-          setSyncPaused(!isSyncPaused);
-          onPauseToggle?.();
-        }
+      if (isValid && gesture.type !== confirmedGestureRef.current) {
+        if (now - lastGestureTimeRef.current > gestureStableTime) {
+          confirmedGestureRef.current = gesture.type;
+          lastGestureRef.current = gesture.type;
+          lastGestureTimeRef.current = now;
+          setCurrentGesture(gesture);
+          onGestureChange?.(gesture);
 
-        if (gesture.type === 'fist') {
-          setTool({ currentTool: 'eraser' });
-        } else if (gesture.type === 'stroke') {
-          setTool({ currentTool: 'stroke' });
+          if (gesture.type === 'five-fingers') {
+            setSyncPaused(!isSyncPaused);
+            onPauseToggle?.();
+          }
+
+          if (gesture.type === 'fist') {
+            setTool({ currentTool: 'eraser' });
+          } else if (gesture.type === 'stroke') {
+            setTool({ currentTool: 'stroke' });
+          }
         }
       }
 
-      if (gesture.type === 'two-fingers' && canvasRef.current) {
+      const activeGesture = confirmedGestureRef.current;
+
+      if (activeGesture === 'two-fingers' && canvasRef.current) {
         const currentDistance = getPinchDistance(landmarks);
 
         if (initialPinchDistanceRef.current === null) {
@@ -105,7 +135,7 @@ export function useGestureRecognition({
         initialPinchDistanceRef.current = null;
       }
 
-      if (gesture.type === 'fist' && canvasRef.current) {
+      if (activeGesture === 'fist' && canvasRef.current) {
         const position = getGesturePosition(landmarks);
         const canvasRect = canvasRef.current.getBoundingClientRect();
         const x = position.x * canvasRect.width + canvasRect.left;
@@ -128,6 +158,7 @@ export function useGestureRecognition({
       onPinchZoom,
       onErase,
       onPauseToggle,
+      validateGesture,
     ]
   );
 
@@ -142,8 +173,8 @@ export function useGestureRecognition({
       hands.setOptions({
         maxNumHands: 1,
         modelComplexity: 1,
-        minDetectionConfidence: 0.7,
-        minTrackingConfidence: 0.5,
+        minDetectionConfidence: MIN_CONFIDENCE_THRESHOLD,
+        minTrackingConfidence: 0.75,
       });
 
       hands.onResults(handleResults);
