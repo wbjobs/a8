@@ -1,0 +1,168 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1.5;
+  font-weight: 400;
+
+  color-scheme: dark;
+  color: rgba(255, 255, 255, 0.95);
+  background-color: #0F172A;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+#root {
+  width: 100vw;
+  height: 100vh;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+}
+
+/* Glass effect utility */
+@layer components {
+  .glass-panel {
+    @apply bg-surface backdrop-blur-xl border border-surface-border rounded-2xl shadow-glass;
+  }
+
+  .glass-button {
+    @apply bg-surface/60 backdrop-blur-lg border border-surface-border rounded-xl
+           hover:bg-surface-light/80 hover:border-primary/50
+           transition-all duration-300 ease-out
+           active:scale-95;
+  }
+
+  .glass-button-primary {
+    @apply glass-button bg-primary/20 border-primary/30
+           hover:bg-primary/30 hover:border-primary/60
+           hover:shadow-glow-blue;
+  }
+
+  .glass-button-accent {
+    @apply glass-button bg-accent/20 border-accent/30
+           hover:bg-accent/30 hover:border-accent/60
+           hover:shadow-glow-purple;
+  }
+
+  .input-glass {
+    @apply bg-surface/40 backdrop-blur-md border border-surface-border rounded-xl
+           px-4 py-3 text-white placeholder:text-slate-500
+           focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20
+           transition-all duration-300;
+  }
+
+  .gradient-text {
+    @apply bg-gradient-to-r from-primary via-primary to-accent bg-clip-text text-transparent;
+  }
+
+  .gradient-border {
+    position: relative;
+    background: linear-gradient(#1E293B, #1E293B) padding-box,
+                linear-gradient(135deg, #3B82F6, #8B5CF6) border-box;
+    border: 2px solid transparent;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.5);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.5);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(59, 130, 246, 0.7);
+}
+
+/* Canvas cursor */
+.canvas-cursor-draw {
+  cursor: crosshair;
+}
+
+.canvas-cursor-erase {
+  cursor: cell;
+}
+
+.canvas-cursor-grab {
+  cursor: grab;
+}
+
+.canvas-cursor-grabbing {
+  cursor: grabbing;
+}
+
+/* Gesture feedback pulse */
+@keyframes gesture-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+}
+
+.gesture-pulse {
+  animation: gesture-pulse 1.5s ease-in-out infinite;
+}
+
+/* Smooth transitions */
+.page-transition-enter {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.page-transition-enter-active {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 300ms ease, transform 300ms ease;
+}
+
+/* Loading spinner */
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 3s linear infinite;
+}
